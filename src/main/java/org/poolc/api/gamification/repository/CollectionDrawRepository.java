@@ -9,6 +9,9 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface CollectionDrawRepository extends JpaRepository<CollectionDraw, Long> {
+    @Query("select count(distinct d.collectible.id) from CollectionDraw d where d.member.UUID = :memberUuid and d.shiny = false")
+    long countDistinctNormalCollectiblesByMemberUuid(@Param("memberUuid") String memberUuid);
+
     @Query("select d from CollectionDraw d join fetch d.collectible where d.member.UUID = :memberUuid order by d.drawnAt desc")
     List<CollectionDraw> findAllByMemberUuidWithCollectible(@Param("memberUuid") String memberUuid);
 

@@ -12,7 +12,9 @@ public class AchievementResponse {
     private final int target;
     private final int progress;
     private final String rewardBallType;
+    private final String rewardType;
     private final int rewardAmount;
+    private final int rewardCardPackAmount;
     private final boolean claimed;
     private final int claimedCount;
     private final int claimableCount;
@@ -32,8 +34,12 @@ public class AchievementResponse {
         this.description = description;
         this.target = target;
         this.progress = progress;
-        this.rewardBallType = rewardBallType;
+        boolean rewardIncludesCardPack = "BALL_AND_CARD_PACK".equals(rewardBallType);
+        this.rewardBallType = rewardIncludesCardPack ? "NORMAL" : rewardBallType;
+        this.rewardType = rewardIncludesCardPack ? "BALL_AND_CARD_PACK"
+                : "CARD_PACK".equals(rewardBallType) ? "CARD_PACK" : "BALL";
         this.rewardAmount = rewardAmount;
+        this.rewardCardPackAmount = rewardIncludesCardPack ? rewardAmount : 0;
         this.claimed = claimed;
         this.claimedCount = claimedCount;
         int completedRewardCount = "REPEATABLE".equals(type)

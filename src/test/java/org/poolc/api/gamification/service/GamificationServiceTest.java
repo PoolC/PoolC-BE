@@ -41,7 +41,6 @@ import org.poolc.api.member.repository.MemberRepository;
 import org.poolc.api.member.service.MemberService;
 import org.poolc.api.notification.service.NotificationService;
 import org.poolc.api.project.repository.ProjectRepository;
-import org.poolc.api.scrap.repository.ScrapRepository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -71,7 +70,7 @@ class GamificationServiceTest {
     @Mock private AchievementProgressRepository achievementProgressRepository;
     @Mock private SessionRepository sessionRepository;
     @Mock private ActivityRepository activityRepository;
-    @Mock private ScrapRepository scrapRepository;
+    @Mock private PokemonCardPackService pokemonCardPackService;
     @Mock private ProjectRepository projectRepository;
     @Mock private Member member;
 
@@ -82,7 +81,7 @@ class GamificationServiceTest {
         service = new GamificationService(
                 ballTransactionRepository, collectionDrawRepository, collectibleCatalogRepository,
                 memberRepository, memberService, achievementProgressRepository, sessionRepository,
-                activityRepository, scrapRepository, projectRepository, featuredCollectibleRepository, notificationService);
+                activityRepository, projectRepository, featuredCollectibleRepository, notificationService, pokemonCardPackService);
         lenient().when(member.getUUID()).thenReturn("member-uuid");
         lenient().when(member.getLoginID()).thenReturn("member-login-id");
         lenient().when(memberRepository.findByUUID("member-uuid")).thenReturn(Optional.of(member));
@@ -92,7 +91,6 @@ class GamificationServiceTest {
         lenient().when(sessionRepository.findAllRelevantToMember("member-login-id")).thenReturn(Collections.emptyList());
         lenient().when(activityRepository.findActivitiesByActivityMembers("member-login-id")).thenReturn(Collections.emptyList());
         lenient().when(activityRepository.findActivitiesByHost(member)).thenReturn(Collections.emptyList());
-        lenient().when(scrapRepository.countByMemberIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(eq("member-login-id"), any(), any())).thenReturn(0L);
         lenient().when(projectRepository.findProjectsByProjectMembers("member-login-id")).thenReturn(Collections.emptyList());
         lenient().when(achievementProgressRepository.findAllByMemberUuidAndAchievementKey("member-uuid", "DAILY_ATTENDANCE"))
                 .thenReturn(Collections.emptyList());
@@ -482,7 +480,7 @@ class GamificationServiceTest {
     }
 
     @Test
-    void seasonAchievementKeepsItsHighestProgressForTheCurrentSemester() {
+    void removedBoardScrapAchievementIsNotReturnedEvenWhenProgressWasPreviouslyRecorded() {
         AchievementProgress previouslyRecorded = new AchievementProgress(
                 member, "SEASON_SCRAPS", currentSemester(), 5);
         when(memberService.getMyActivitySummary(member)).thenReturn(activitySummary("0"));
@@ -491,11 +489,7 @@ class GamificationServiceTest {
 
         List<AchievementResponse> responses = service.getAchievements(member);
 
-        assertThat(responses)
-                .filteredOn(response -> "SEASON_SCRAPS".equals(response.getKey()))
-                .singleElement()
-                .extracting(AchievementResponse::getProgress)
-                .isEqualTo(5);
+        assertThat(responses).noneMatch(response -> "SEASON_SCRAPS".equals(response.getKey()));
     }
 
     @Test

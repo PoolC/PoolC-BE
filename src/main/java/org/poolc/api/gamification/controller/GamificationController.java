@@ -16,6 +16,9 @@ import org.poolc.api.gamification.dto.AdminPokemonGrantRequest;
 import org.poolc.api.gamification.dto.AdminPokemonGrantResponse;
 import org.poolc.api.gamification.dto.AdminBallGrantRequest;
 import org.poolc.api.gamification.dto.AdminBallGrantResponse;
+import org.poolc.api.gamification.dto.PokemonCardResponse;
+import org.poolc.api.gamification.dto.PokemonCardPackOpenResponse;
+import org.poolc.api.gamification.service.PokemonCardPackService;
 import org.poolc.api.gamification.service.CatalogSyncService;
 import org.poolc.api.gamification.service.CatalogSyncWorker;
 import org.poolc.api.gamification.service.FeaturedCollectibleService;
@@ -45,6 +48,22 @@ public class GamificationController {
     private final CatalogSyncService catalogSyncService;
     private final CatalogSyncWorker catalogSyncWorker;
     private final FeaturedCollectibleService featuredCollectibleService;
+    private final PokemonCardPackService pokemonCardPackService;
+
+    @GetMapping("/me/card-packs")
+    public ResponseEntity<Long> getCardPackBalance(@AuthenticationPrincipal Member member) {
+        return ResponseEntity.ok(pokemonCardPackService.getPackBalance(member));
+    }
+
+    @GetMapping("/me/cards")
+    public ResponseEntity<List<PokemonCardResponse>> getPokemonCards(@AuthenticationPrincipal Member member) {
+        return ResponseEntity.ok(pokemonCardPackService.getCollection(member));
+    }
+
+    @PostMapping("/me/card-packs/open")
+    public ResponseEntity<PokemonCardPackOpenResponse> openPokemonCardPack(@AuthenticationPrincipal Member member) {
+        return ResponseEntity.ok(pokemonCardPackService.openPack(member));
+    }
 
     @GetMapping("/me/summary")
     public ResponseEntity<GameSummaryResponse> getSummary(@AuthenticationPrincipal Member member) {
