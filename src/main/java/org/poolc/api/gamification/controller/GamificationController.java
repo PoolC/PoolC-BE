@@ -3,7 +3,9 @@ package org.poolc.api.gamification.controller;
 import lombok.RequiredArgsConstructor;
 import org.poolc.api.auth.exception.UnauthorizedException;
 import org.poolc.api.gamification.domain.CatalogSyncRun;
+import org.poolc.api.gamification.domain.PokemonCardImageSyncRun;
 import org.poolc.api.gamification.dto.CatalogSyncRunResponse;
+import org.poolc.api.gamification.dto.PokemonCardImageSyncRunResponse;
 import org.poolc.api.gamification.dto.BallBalancesResponse;
 import org.poolc.api.gamification.dto.AchievementResponse;
 import org.poolc.api.gamification.dto.CollectionItemResponse;
@@ -16,6 +18,11 @@ import org.poolc.api.gamification.dto.AdminPokemonGrantRequest;
 import org.poolc.api.gamification.dto.AdminPokemonGrantResponse;
 import org.poolc.api.gamification.dto.AdminBallGrantRequest;
 import org.poolc.api.gamification.dto.AdminBallGrantResponse;
+import org.poolc.api.gamification.dto.PokemonCardCollectionPageResponse;
+import org.poolc.api.gamification.dto.PokemonCardPackOpenResponse;
+import org.poolc.api.gamification.service.PokemonCardPackService;
+import org.poolc.api.gamification.service.PokemonCardImageSyncService;
+import org.poolc.api.gamification.service.PokemonCardImageSyncWorker;
 import org.poolc.api.gamification.service.CatalogSyncService;
 import org.poolc.api.gamification.service.CatalogSyncWorker;
 import org.poolc.api.gamification.service.FeaturedCollectibleService;
@@ -32,6 +39,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import javax.servlet.http.HttpServletRequest;
 
@@ -45,6 +53,30 @@ public class GamificationController {
     private final CatalogSyncService catalogSyncService;
     private final CatalogSyncWorker catalogSyncWorker;
     private final FeaturedCollectibleService featuredCollectibleService;
+    private final PokemonCardPackService pokemonCardPackService;
+    private final PokemonCardImageSyncService pokemonCardImageSyncService;
+    private final PokemonCardImageSyncWorker pokemonCardImageSyncWorker;
+
+    @GetMapping("/me/card-packs")
+    public ResponseEntity<Long> getCardPackBalance(@AuthenticationPrincipal Member member) {
+        return ResponseEntity.ok(pokemonCardPackService.getPackBalance(member));
+    }
+
+    @GetMapping("/me/cards")
+    public ResponseEntity<PokemonCardCollectionPageResponse> getPokemonCards(
+            @AuthenticationPrincipal Member member,
+            @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(defaultValue = "100") int limit,
+            @RequestParam(defaultValue = "false") boolean ownedOnly,
+            @RequestParam(defaultValue = "ALL") String rarityGroup,
+            @RequestParam(defaultValue = "ALL") String category) {
+        return ResponseEntity.ok(pokemonCardPackService.getCollection(member, offset, limit, ownedOnly, rarityGroup, category));
+    }
+
+    @PostMapping("/me/card-packs/open")
+    public ResponseEntity<PokemonCardPackOpenResponse> openPokemonCardPack(@AuthenticationPrincipal Member member) {
+        return ResponseEntity.ok(pokemonCardPackService.openPack(member));
+    }
 
     @GetMapping("/me/summary")
     public ResponseEntity<GameSummaryResponse> getSummary(@AuthenticationPrincipal Member member) {
@@ -118,6 +150,14 @@ public class GamificationController {
         return ResponseEntity.accepted().body(new CatalogSyncRunResponse(run));
     }
 
+    @PostMapping("/admin/card-images/sync")
+    public ResponseEntity<PokemonCardImageSyncRunResponse> startCardImageSync(@AuthenticationPrincipal Member member) {
+        requireAdmin(member);
+        PokemonCardImageSyncRun run = pokemonCardImageSyncService.startSync();
+        pokemonCardImageSyncWorker.synchronize(run.getId());
+        return ResponseEntity.accepted().body(new PokemonCardImageSyncRunResponse(run));
+    }
+
     @GetMapping("/admin/catalog")
     public ResponseEntity<List<CollectionItemResponse>> getAdminCatalog(@AuthenticationPrincipal Member member) {
         requireTechnician(member);
@@ -155,6 +195,14 @@ public class GamificationController {
         requireAdmin(member);
         return catalogSyncService.getLatestRun()
                 .map(run -> ResponseEntity.ok(new CatalogSyncRunResponse(run)))
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @GetMapping("/admin/card-images/sync/latest")
+    public ResponseEntity<PokemonCardImageSyncRunResponse> getLatestCardImageSync(@AuthenticationPrincipal Member member) {
+        requireAdmin(member);
+        return pokemonCardImageSyncService.getLatestRun()
+                .map(run -> ResponseEntity.ok(new PokemonCardImageSyncRunResponse(run)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 

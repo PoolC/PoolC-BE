@@ -263,17 +263,17 @@ public class MemberAcceptanceTest extends AcceptanceTest {
 
     @Order(17)
     @Test
-    void selfUpdateStatus() {
+    void memberCannotUpdateOwnStatus() {
         String accessToken = loginRequest("MEMBER_ID3", "MEMBER_PASSWORD3")
                 .as(AuthResponse.class)
                 .getAccessToken();
         ExtractableResponse<Response> response = updateMemberStatusRequest(accessToken, new ToggleRoleRequest(MemberRole.COMPLETE.name()));
-        assertThat(response.statusCode()).isEqualTo(HttpStatus.OK.value());
+        assertThat(response.statusCode()).isEqualTo(HttpStatus.FORBIDDEN.value());
 
         response = getMemberRequest(accessToken);
         MemberResponse memberResponse = response.as(MemberResponse.class);
         assertThat(response.statusCode()).isEqualTo(HttpStatus.OK.value());
-        assertThat(memberResponse.getRole()).isEqualTo(MemberRole.COMPLETE.name());
+        assertThat(memberResponse.getRole()).isEqualTo(MemberRole.MEMBER.name());
     }
 
     @Order(18)

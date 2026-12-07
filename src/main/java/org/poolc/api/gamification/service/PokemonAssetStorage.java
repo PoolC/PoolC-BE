@@ -5,8 +5,12 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.S3ClientBuilder;
+import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -19,6 +23,7 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -41,6 +46,15 @@ public class PokemonAssetStorage {
     @Value("${gamification.pokemon-assets.region}")
     private String region;
 
+    @Value("${gamification.pokemon-assets.endpoint:}")
+    private String endpoint;
+
+    @Value("${gamification.pokemon-assets.access-key:}")
+    private String accessKey;
+
+    @Value("${gamification.pokemon-assets.secret-key:}")
+    private String secretKey;
+
     public PokemonAssetUrls synchronize(Long externalId, String spriteUrl, String shinySpriteUrl) {
         String version = version(spriteUrl, shinySpriteUrl);
         String prefix = "pokemon/" + externalId + "/" + version + "/";
@@ -60,6 +74,22 @@ public class PokemonAssetStorage {
                 baseUrl + "detail.webp",
                 shinySpriteUrl == null || shinySpriteUrl.isBlank() ? null : baseUrl + "shiny-card.webp",
                 shinySpriteUrl == null || shinySpriteUrl.isBlank() ? null : baseUrl + "shiny-detail.webp");
+    }
+
+    public String synchronizeCard(String cardId, String imageUrl) {
+        String encodedCardId = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(cardId.getBytes(StandardCharsets.UTF_8));
+        String prefix = "pokemon-cards/" + encodedCardId + "/" + version(imageUrl, null) + "/";
+        S3Client client = s3Client();
+        String objectKey = prefix + "card.webp";
+        if (!exists(client, objectKey)) {
+            byte[] source = restTemplate.getForObject(imageUrl, byte[].class);
+            if (source == null || source.length == 0) {
+                throw new IllegalStateException("포켓몬 카드 이미지를 내려받지 못했습니다.");
+            }
+            put(client, objectKey, source);
+        }
+        return trimTrailingSlash(publicBaseUrl) + "/" + objectKey;
     }
 
     private void storeVariants(S3Client client, String prefix, String sourceUrl, String namePrefix) {
@@ -150,7 +180,15 @@ public class PokemonAssetStorage {
         if (s3Client == null) {
             synchronized (this) {
                 if (s3Client == null) {
-                    s3Client = S3Client.builder().region(Region.of(region)).build();
+                    S3ClientBuilder builder = S3Client.builder().region(Region.of(region));
+                    if (endpoint != null && !endpoint.isBlank()) {
+                        builder.endpointOverride(URI.create(endpoint))
+                                .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build());
+                    }
+                    if (accessKey != null && !accessKey.isBlank() && secretKey != null && !secretKey.isBlank()) {
+                        builder.credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(accessKey, secretKey)));
+                    }
+                    s3Client = builder.build();
                 }
             }
         }

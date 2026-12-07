@@ -38,6 +38,9 @@ public class CatalogSyncService {
     @Value("${gamification.pokeapi.base-url:https://pokeapi.co/api/v2}")
     private String pokeApiBaseUrl;
 
+    @Value("${gamification.pokemon-assets.sync-enabled:true}")
+    private boolean pokemonAssetSyncEnabled;
+
     @Transactional
     public CatalogSyncRun startSync() {
         syncRunRepository.findTopByOrderByStartedAtDesc()
@@ -126,7 +129,7 @@ public class CatalogSyncService {
                     categoryKo, descriptionKo, heightDecimeters, weightHectograms, abilities,
                     stats.get("hp"), stats.get("attack"), stats.get("defense"), stats.get("special-attack"), stats.get("special-defense"), stats.get("speed"));
         }
-        if (needsAssetSync && importedSpriteUrl != null && !importedSpriteUrl.isBlank()) {
+        if (pokemonAssetSyncEnabled && needsAssetSync && importedSpriteUrl != null && !importedSpriteUrl.isBlank()) {
             try {
                 PokemonAssetStorage.PokemonAssetUrls assetUrls = pokemonAssetStorage.synchronize(externalId, importedSpriteUrl, importedShinySpriteUrl);
                 collectible.updateAssetUrls(assetUrls.getCardUrl(), assetUrls.getDetailUrl(), assetUrls.getShinyCardUrl(), assetUrls.getShinyDetailUrl());

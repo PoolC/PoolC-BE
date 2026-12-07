@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.poolc.api.activity.dto.ActivityResponse;
 import org.poolc.api.member.domain.Member;
 import org.poolc.api.member.domain.MemberRole;
+import org.poolc.api.auth.exception.UnauthorizedException;
 import org.poolc.api.member.dto.*;
 import org.poolc.api.member.service.MemberService;
 import org.poolc.api.member.service.MemberResponseAssembler;
@@ -150,14 +151,18 @@ public class MemberController {
     }
 
     @PutMapping(path = "/additional-role/me")
-    public ResponseEntity<Void> updateMyAdditionalRole(@AuthenticationPrincipal Member member, @RequestBody UpdateAdditionalRoleRequest request) {
-        memberService.updateMyAdditionalRole(member, request.getRole(), request.isEnabled());
-        return ResponseEntity.ok().build();
+    public ResponseEntity<Void> updateMyAdditionalRole() {
+        throw new UnauthorizedException("회원 역할은 관리자만 변경할 수 있습니다.");
     }
 
     @PutMapping(path = "/role")
-    public ResponseEntity<Void> selfChangeRole(@AuthenticationPrincipal Member loginMember, @RequestBody ToggleRoleRequest role) {
-        memberService.selfChangeToRole(loginMember, MemberRole.valueOf(role.getRole()));
+    public ResponseEntity<Void> selfChangeRole() {
+        throw new UnauthorizedException("회원 역할은 관리자만 변경할 수 있습니다.");
+    }
+
+    @PutMapping(path = "/quit/me")
+    public ResponseEntity<Void> withdrawMyMembership(@AuthenticationPrincipal Member member) {
+        memberService.withdrawMyMembership(member);
         return ResponseEntity.ok().build();
     }
 

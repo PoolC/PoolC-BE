@@ -35,7 +35,6 @@ import org.poolc.api.auth.exception.UnauthorizedException;
 import org.poolc.api.member.dto.MyActivitySummaryResponse;
 import org.poolc.api.member.repository.MemberRepository;
 import org.poolc.api.member.service.MemberService;
-import org.poolc.api.scrap.repository.ScrapRepository;
 import org.poolc.api.project.repository.ProjectRepository;
 import org.poolc.api.notification.service.NotificationService;
 import org.springframework.data.domain.PageRequest;
@@ -76,10 +75,10 @@ public class GamificationService {
     private final AchievementProgressRepository achievementProgressRepository;
     private final SessionRepository sessionRepository;
     private final ActivityRepository activityRepository;
-    private final ScrapRepository scrapRepository;
     private final ProjectRepository projectRepository;
     private final MemberFeaturedCollectibleRepository featuredCollectibleRepository;
     private final NotificationService notificationService;
+    private final PokemonCardPackService pokemonCardPackService;
 
     @Value("${gamification.club-wifi.allowed-ips:127.0.0.1}")
     private String clubWifiAllowedIps;
@@ -100,7 +99,6 @@ public class GamificationService {
             new AchievementDefinition("SEASON_ATTENDANCE_8", "SEASON", "이번 학기 로그인 8회", "이번 학기 홈페이지에 8회 로그인하세요.", 8, BallType.NORMAL, 5),
             new AchievementDefinition("SEASON_ATTENDANCE_10", "SEASON", "이번 학기 로그인 10회", "이번 학기 홈페이지에 10회 로그인하세요.", 10, BallType.NORMAL, 10),
             new AchievementDefinition("SEASON_PARTICIPATION", "SEASON", "이번 학기 활동 참여", "이번 학기 세미나/스터디에 참여하세요.", 1, BallType.NORMAL, 5),
-            new AchievementDefinition("SEASON_SCRAPS", "SEASON", "이번 학기 스크랩 5개", "이번 학기에 게시글 5개를 스크랩하세요.", 5, BallType.NORMAL, 5),
             new AchievementDefinition("SEASON_COLLECTION", "SEASON", "이번 학기 포켓몬 5종 수집", "이번 학기에 포켓몬 5종을 수집하세요.", 5, BallType.NORMAL, 10),
             new AchievementDefinition("SEASON_ADMIN", "SEASON", "임원진 되기", "이번 학기에 임원진 역할을 획득하세요.", 1, BallType.NORMAL, 30),
             new AchievementDefinition("SEASON_TECHNICIAN", "SEASON", "기여자 되기", "이번 학기에 기여자 역할을 획득하세요.", 1, BallType.NORMAL, 30),
@@ -140,12 +138,14 @@ public class GamificationService {
                 .stream()
                 .collect(Collectors.toMap(saved -> saved.getAchievementKey() + "|" + saved.getPeriodKey(), saved -> saved));
         preserveAchievementProgress(member, today, progress, savedProgressByKey);
+        boolean collectionComplete = isNormalCollectionComplete(member.getUUID());
+        String rewardType = collectionComplete ? "BALL_AND_CARD_PACK" : BallType.NORMAL.name();
         return ACHIEVEMENTS.stream().map(definition -> {
             String periodKey = periodKey(definition.type, today);
             AchievementProgress saved = savedProgressByKey.get(definition.key + "|" + periodKey);
             int storedProgress = saved == null ? 0 : saved.getProgress();
             return new AchievementResponse(definition.key, definition.type, definition.title, definition.description,
-                    definition.target, Math.max(progress.get(definition.key), storedProgress), definition.rewardBallType.name(), definition.rewardAmount,
+                    definition.target, Math.max(progress.get(definition.key), storedProgress), rewardType, definition.rewardAmount,
                     saved != null && saved.isClaimed(), saved == null ? 0 : saved.getClaimedCount());
         }).collect(Collectors.toList());
     }
@@ -183,6 +183,7 @@ public class GamificationService {
     public BallBalancesResponse claimAchievement(Member authenticatedMember, String achievementKey, HttpServletRequest request) {
         Member member = memberRepository.findByUUIDForUpdate(authenticatedMember.getUUID())
                 .orElseThrow(() -> new NoSuchElementException("회원을 찾을 수 없습니다."));
+        boolean collectionComplete = isNormalCollectionComplete(member.getUUID());
         AchievementDefinition definition = ACHIEVEMENTS.stream()
                 .filter(item -> item.key.equals(achievementKey))
                 .findFirst()
@@ -208,15 +209,32 @@ public class GamificationService {
             }
             progress.claim(claimableCount);
             achievementProgressRepository.save(progress);
-            ballTransactionRepository.save(new BallTransaction(member, definition.rewardAmount * claimableCount,
-                    BallTransactionType.ADMIN_GRANT, definition.rewardBallType, "ACHIEVEMENT", definition.key + "_" + periodKey + "_" + progress.getClaimedCount()));
-            return getBallBalances(member);
+            int rewardAmount = definition.rewardAmount * claimableCount;
+            String sourceId = definition.key + "_" + periodKey + "_" + progress.getClaimedCount();
+            ballTransactionRepository.save(new BallTransaction(member, rewardAmount, BallTransactionType.ADMIN_GRANT,
+                    definition.rewardBallType, "ACHIEVEMENT", sourceId));
+            if (collectionComplete) pokemonCardPackService.grantAchievementPacks(member, rewardAmount, sourceId);
+            return getAchievementClaimBalance(member, collectionComplete);
         }
         progress.claim();
         achievementProgressRepository.save(progress);
-        ballTransactionRepository.save(new BallTransaction(member, definition.rewardAmount,
-                BallTransactionType.ADMIN_GRANT, definition.rewardBallType, "ACHIEVEMENT", definition.key + "_" + periodKey));
-        return getBallBalances(member);
+        String sourceId = definition.key + "_" + periodKey;
+        ballTransactionRepository.save(new BallTransaction(member, definition.rewardAmount, BallTransactionType.ADMIN_GRANT,
+                definition.rewardBallType, "ACHIEVEMENT", sourceId));
+        if (collectionComplete) pokemonCardPackService.grantAchievementPacks(member, definition.rewardAmount, sourceId);
+        return getAchievementClaimBalance(member, collectionComplete);
+    }
+
+    private boolean isNormalCollectionComplete(String memberUuid) {
+        long catalogCount = collectibleCatalogRepository.countByEnabledTrue();
+        return catalogCount > 0 && collectionDrawRepository.countDistinctNormalCollectiblesByMemberUuid(memberUuid) >= catalogCount;
+    }
+
+    private BallBalancesResponse getAchievementClaimBalance(Member member, boolean collectionComplete) {
+        if (!collectionComplete) return getBallBalances(member);
+        BallBalancesResponse balances = getBallBalances(member);
+        return new BallBalancesResponse(balances.getNormal(), balances.getMaster(),
+                pokemonCardPackService.getPackBalance(member), "BALL_AND_CARD_PACK");
     }
 
     @Transactional
@@ -246,9 +264,6 @@ public class GamificationService {
                 seasonCollection.add(draw.getCollectible().getId());
             }
         }
-        LocalDateTime seasonStart = currentSemester.getFirstDateFromYearSemester().atStartOfDay();
-        LocalDateTime seasonEnd = currentSemester.getLastDateFromYearSemester().plusDays(1).atStartOfDay();
-        int seasonScraps = Math.toIntExact(scrapRepository.countByMemberIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(member.getLoginID(), seasonStart, seasonEnd));
         List<org.poolc.api.activity.domain.Activity> participatedActivities = activityRepository.findActivitiesByActivityMembers(member.getLoginID());
         int seasonParticipation = participatedActivities.stream()
                 .filter(activity -> activity.getStartDate() != null
@@ -299,7 +314,6 @@ public class GamificationService {
         result.put("SEASON_ATTENDANCE_8", seasonLogins);
         result.put("SEASON_ATTENDANCE_10", seasonLogins);
         result.put("SEASON_PARTICIPATION", seasonParticipation);
-        result.put("SEASON_SCRAPS", seasonScraps);
         result.put("SEASON_COLLECTION", seasonCollection.size());
         result.put("SEASON_ADMIN", firstAdmin);
         result.put("SEASON_TECHNICIAN", firstTechnician);

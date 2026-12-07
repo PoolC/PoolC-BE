@@ -40,6 +40,7 @@ public class WebSecurityConfig extends WebSecurityConfigurerAdapter {
         configuration.setAllowCredentials(true);
         configuration.setAllowedOrigins(Arrays.asList(
                 "http://localhost:3000",
+                "http://localhost:3001",
                 "https://poolc.org", "http://poolc.org"
                 ,"https://poolc.org/api", "http://poolc.org/api",
                 "https://dev.poolc.org", "http://dev.poolc.org"
