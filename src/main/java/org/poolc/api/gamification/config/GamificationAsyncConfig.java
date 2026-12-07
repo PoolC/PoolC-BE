@@ -19,4 +19,15 @@ public class GamificationAsyncConfig {
         executor.initialize();
         return executor;
     }
+
+    @Bean("cardImageSyncExecutor")
+    public TaskExecutor cardImageSyncExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setQueueCapacity(1);
+        executor.setThreadNamePrefix("card-image-sync-");
+        executor.initialize();
+        return executor;
+    }
 }

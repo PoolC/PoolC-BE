@@ -56,8 +56,8 @@ public class GameBuildBucketInitializer {
     }
 
     private void configurePublicGameRead() {
-        String policy = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"LocalGameBuildRead\",\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::"
-                + bucket + "/games/*\"}]}";
+        String policy = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"LocalPublicAssetsRead\",\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":[\"arn:aws:s3:::"
+                + bucket + "/games/*\",\"arn:aws:s3:::" + bucket + "/pokemon/*\",\"arn:aws:s3:::" + bucket + "/pokemon-cards/*\"]}]}";
         s3Client.putBucketPolicy(PutBucketPolicyRequest.builder().bucket(bucket).policy(policy).build());
     }
 }

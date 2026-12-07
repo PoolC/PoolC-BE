@@ -123,21 +123,6 @@ public class MemberService {
         memberRepository.saveAndFlush(targetMember);
     }
 
-    @Transactional
-    public void updateMyAdditionalRole(Member member, MemberRole role, boolean enabled) {
-        if (member == null) {
-            throw new UnauthenticatedException("로그인이 필요합니다.");
-        }
-        if (role == null) {
-            throw new IllegalArgumentException("추가 역할을 선택해주세요.");
-        }
-        if (!role.isSelfToggleable()) {
-            throw new UnauthorizedException("이 역할은 본인이 변경할 수 없습니다.");
-        }
-        member.toggleAdditionalRole(role, enabled);
-        memberRepository.saveAndFlush(member);
-    }
-
     public List<MemberResponse> getAllMembersResponseByName(String name) {
         return memberRepository.findByName(name)
                 .stream()
@@ -290,8 +275,11 @@ public class MemberService {
         memberRepository.saveAndFlush(targetMember);
     }
 
-    public void selfChangeToRole(Member member, MemberRole role) {
-        member.selfChangeRole(role);
+    public void withdrawMyMembership(Member member) {
+        if (member == null) {
+            throw new UnauthenticatedException("로그인이 필요합니다.");
+        }
+        member.selfChangeRole(MemberRole.QUIT);
         member.updateIsExcepted();
         memberRepository.saveAndFlush(member);
     }

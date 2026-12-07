@@ -63,6 +63,11 @@ services:
       GAME_BUILD_S3_ADMIN_ENDPOINT: http://minio:9000
       GAME_BUILD_S3_ACCESS_KEY: ${GAME_BUILD_S3_ACCESS_KEY:-poolc}
       GAME_BUILD_S3_SECRET_KEY: ${GAME_BUILD_S3_SECRET_KEY:-poolc_dev_password}
+      POKEMON_ASSETS_S3_BUCKET: poolc-dev
+      POKEMON_ASSETS_PUBLIC_BASE_URL: http://localhost:9000/poolc-dev
+      POKEMON_ASSETS_S3_ENDPOINT: http://minio:9000
+      POKEMON_ASSETS_S3_ACCESS_KEY: ${GAME_BUILD_S3_ACCESS_KEY:-poolc}
+      POKEMON_ASSETS_S3_SECRET_KEY: ${GAME_BUILD_S3_SECRET_KEY:-poolc_dev_password}
     ports:
       - "8080:8080"
     volumes:
