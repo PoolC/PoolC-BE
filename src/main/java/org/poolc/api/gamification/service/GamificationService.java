@@ -256,7 +256,7 @@ public class GamificationService {
         YearSemester currentSemester = YearSemester.of(today);
         for (CollectionDraw draw : draws) {
             LocalDate drawnDate = draw.getDrawnAt().toLocalDate();
-            if (today.equals(drawnDate)) {
+            if (today.equals(drawnDate) && !draw.isShiny()) {
                 dailyDraws++;
             }
             if (!drawnDate.isBefore(currentSemester.getFirstDateFromYearSemester())
@@ -556,7 +556,21 @@ public class GamificationService {
         Member member = memberRepository.findByUUIDForUpdate(authenticatedMember.getUUID())
                 .orElseThrow(() -> new NoSuchElementException("회원을 찾을 수 없습니다."));
         synchronizeActivityHourReward(member);
-        return drawForMember(member, shiny);
+        CollectionDraw draw = drawForMember(member, shiny);
+        boolean dailyDrawRewardClaimed = false;
+        if (!shiny) {
+            String today = LocalDate.now().toString();
+            boolean alreadyClaimed = achievementProgressRepository
+                    .findByMemberUuidAndAchievementKeyAndPeriodKey(member.getUUID(), "DAILY_DRAW", today)
+                    .map(AchievementProgress::isClaimed)
+                    .orElse(false);
+            if (!alreadyClaimed) {
+                collectionDrawRepository.flush();
+                claimAchievement(member, "DAILY_DRAW");
+                dailyDrawRewardClaimed = true;
+            }
+        }
+        return new DrawResponse(draw, getBallBalances(member), dailyDrawRewardClaimed);
     }
 
     @Transactional
@@ -573,7 +587,7 @@ public class GamificationService {
         return getBallBalances(member);
     }
 
-    private DrawResponse drawForMember(Member member, boolean shiny) {
+    private CollectionDraw drawForMember(Member member, boolean shiny) {
         int drawCost = 1;
         BallType ballType = shiny ? BallType.MASTER : BallType.NORMAL;
         long ballCount = ballTransactionRepository.getBalanceByMemberUuidAndBallType(member.getUUID(), ballType);
@@ -604,7 +618,7 @@ public class GamificationService {
         CollectionDraw draw = collectionDrawRepository.save(new CollectionDraw(member, collectible, shiny));
         ballTransactionRepository.save(new BallTransaction(member, -drawCost, BallTransactionType.DRAW, ballType,
                 shiny ? "SHINY_DRAW" : "DRAW", draw.getId().toString()));
-        return new DrawResponse(draw, getBallBalances(member));
+        return draw;
     }
 
     private ShinyDrawStatus shinyDrawStatus(String memberUuid, Set<Long> normalCollected) {

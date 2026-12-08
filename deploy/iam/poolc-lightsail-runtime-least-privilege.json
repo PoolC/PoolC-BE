@@ -35,13 +35,16 @@
       "Effect": "Allow",
       "Action": "s3:ListBucket",
       "Resource": "arn:aws:s3:::poolc-pokemon-assets-s3",
-      "Condition": {"StringLike": {"s3:prefix": ["pokemon/*"]}}
+      "Condition": {"StringLike": {"s3:prefix": ["pokemon/*", "pokemon-cards/*"]}}
     },
     {
       "Sid": "ReadWritePokemonAssets",
       "Effect": "Allow",
       "Action": ["s3:GetObject", "s3:PutObject"],
-      "Resource": "arn:aws:s3:::poolc-pokemon-assets-s3/pokemon/*"
+      "Resource": [
+        "arn:aws:s3:::poolc-pokemon-assets-s3/pokemon/*",
+        "arn:aws:s3:::poolc-pokemon-assets-s3/pokemon-cards/*"
+      ]
     },
     {
       "Sid": "ListBackupPrefix",

@@ -45,3 +45,8 @@ restricted to the `games/*` prefix. The policy in
 permissions. The S3 CORS rules in the stack allow the production and local admin
 pages to upload directly. CloudFront reads the private bucket through Origin
 Access Control.
+
+The same runtime user also needs `s3:ListBucket` restricted to `pokemon/*` and
+`pokemon-cards/*`, plus `s3:GetObject` and `s3:PutObject` for both prefixes in
+`poolc-pokemon-assets-s3`. These permissions cover Pokémon asset synchronization
+and the Pokémon card image synchronization feature.
