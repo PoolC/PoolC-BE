@@ -53,10 +53,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -245,7 +243,7 @@ class GamificationServiceTest {
     }
 
     @Test
-    void normalDrawAutomaticallyClaimsTheDailyDrawReward() {
+    void drawConsumesOneBallAndCreatesTheCollectionRecordTogether() {
         CollectibleCatalog collectible = org.mockito.Mockito.mock(CollectibleCatalog.class);
         CollectionDraw savedDraw = org.mockito.Mockito.mock(CollectionDraw.class);
         when(memberService.getMyActivitySummary(member)).thenReturn(activitySummary("0"));
@@ -258,13 +256,6 @@ class GamificationServiceTest {
         when(collectibleCatalogRepository.findUncollectedVariantByMemberUuidAndRarity(eq("member-uuid"), eq(CollectibleRarity.COMMON), eq(false), any(Pageable.class)))
                 .thenReturn(List.of(collectible));
         when(collectionDrawRepository.save(any(CollectionDraw.class))).thenReturn(savedDraw);
-        when(collectionDrawRepository.findAllByMemberUuidWithCollectible("member-uuid")).thenReturn(List.of(savedDraw));
-        when(achievementProgressRepository.findByMemberUuidAndAchievementKeyAndPeriodKey(eq("member-uuid"), anyString(), anyString()))
-                .thenReturn(Optional.empty());
-        when(achievementProgressRepository.save(any(AchievementProgress.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-        when(collectibleCatalogRepository.countByEnabledTrue()).thenReturn(100L);
-        when(featuredCollectibleRepository.findByMemberUuid("member-uuid")).thenReturn(Optional.empty());
         when(savedDraw.getId()).thenReturn(1L);
         when(savedDraw.getCollectible()).thenReturn(collectible);
         when(savedDraw.getRarityAtDraw()).thenReturn(CollectibleRarity.COMMON);
@@ -276,13 +267,11 @@ class GamificationServiceTest {
         DrawResponse response = service.draw(member);
 
         assertThat(response.getDrawId()).isEqualTo(1L);
-        assertThat(response.isDailyDrawRewardClaimed()).isTrue();
         verify(collectionDrawRepository).save(any(CollectionDraw.class));
         ArgumentCaptor<BallTransaction> transactionCaptor = ArgumentCaptor.forClass(BallTransaction.class);
-        verify(ballTransactionRepository, times(2)).save(transactionCaptor.capture());
-        assertThat(transactionCaptor.getAllValues()).extracting(BallTransaction::getAmount).containsExactly(-1, 2);
-        assertThat(transactionCaptor.getAllValues().get(0).getType()).isEqualTo(BallTransactionType.DRAW);
-        assertThat(transactionCaptor.getAllValues().get(1).getType()).isEqualTo(BallTransactionType.ADMIN_GRANT);
+        verify(ballTransactionRepository).save(transactionCaptor.capture());
+        assertThat(transactionCaptor.getValue().getAmount()).isEqualTo(-1);
+        assertThat(transactionCaptor.getValue().getType()).isEqualTo(BallTransactionType.DRAW);
     }
 
     @Test
