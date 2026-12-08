@@ -84,9 +84,8 @@ public class GamificationService {
     private String clubWifiAllowedIps;
 
     private static final List<AchievementDefinition> ACHIEVEMENTS = List.of(
-            new AchievementDefinition("DAILY_ATTENDANCE", "DAILY", "홈페이지에 로그인하기", "오늘 홈페이지에 로그인하세요.", 1, BallType.NORMAL, 1),
+            new AchievementDefinition("DAILY_ATTENDANCE", "DAILY", "홈페이지에 로그인하기", "오늘 홈페이지에 로그인하세요.", 1, BallType.NORMAL, 3),
             new AchievementDefinition("DAILY_CLUB_WIFI", "DAILY", "동아리방에서 출석하기", "동아리방 Wi-Fi에서 홈페이지에 접속하세요.", 1, BallType.NORMAL, 3),
-            new AchievementDefinition("DAILY_DRAW", "DAILY", "오늘 포켓몬 만나기", "오늘 포켓몬을 한 마리 뽑아보세요.", 1, BallType.NORMAL, 2),
             new AchievementDefinition("SEASON_ACTIVITY_5", "SEASON", "이번 학기 활동 5시간", "이번 학기 활동 시간을 5시간 채우세요.", 5, BallType.NORMAL, 5),
             new AchievementDefinition("SEASON_ACTIVITY_10", "SEASON", "이번 학기 활동 10시간", "이번 학기 활동 시간을 10시간 채우세요.", 10, BallType.NORMAL, 10),
             new AchievementDefinition("SEASON_ACTIVITY_15", "SEASON", "이번 학기 활동 15시간", "이번 학기 활동 시간을 15시간 채우세요.", 15, BallType.NORMAL, 15),
@@ -219,9 +218,10 @@ public class GamificationService {
         progress.claim();
         achievementProgressRepository.save(progress);
         String sourceId = definition.key + "_" + periodKey;
-        ballTransactionRepository.save(new BallTransaction(member, definition.rewardAmount, BallTransactionType.ADMIN_GRANT,
+        int rewardAmount = definition.rewardAmount;
+        ballTransactionRepository.save(new BallTransaction(member, rewardAmount, BallTransactionType.ADMIN_GRANT,
                 definition.rewardBallType, "ACHIEVEMENT", sourceId));
-        if (collectionComplete) pokemonCardPackService.grantAchievementPacks(member, definition.rewardAmount, sourceId);
+        if (collectionComplete) pokemonCardPackService.grantAchievementPacks(member, rewardAmount, sourceId);
         return getAchievementClaimBalance(member, collectionComplete);
     }
 
@@ -250,15 +250,11 @@ public class GamificationService {
 
     private Map<String, Integer> calculateAchievementProgress(Member member, LocalDate today, HttpServletRequest request) {
         int daily = 1;
-        int dailyDraws = 0;
         List<CollectionDraw> draws = collectionDrawRepository.findAllByMemberUuidWithCollectible(member.getUUID());
         Set<Long> seasonCollection = new java.util.HashSet<>();
         YearSemester currentSemester = YearSemester.of(today);
         for (CollectionDraw draw : draws) {
             LocalDate drawnDate = draw.getDrawnAt().toLocalDate();
-            if (today.equals(drawnDate) && !draw.isShiny()) {
-                dailyDraws++;
-            }
             if (!drawnDate.isBefore(currentSemester.getFirstDateFromYearSemester())
                     && !drawnDate.isAfter(currentSemester.getLastDateFromYearSemester())) {
                 seasonCollection.add(draw.getCollectible().getId());
@@ -301,7 +297,6 @@ public class GamificationService {
         Map<String, Integer> result = new HashMap<>();
         result.put("DAILY_ATTENDANCE", daily);
         result.put("DAILY_CLUB_WIFI", isClubWifiRequest(request) ? 1 : 0);
-        result.put("DAILY_DRAW", dailyDraws);
         result.put("SEASON_ACTIVITY_5", seasonHours);
         result.put("SEASON_ACTIVITY_10", seasonHours);
         result.put("SEASON_ACTIVITY_15", seasonHours);
@@ -556,21 +551,7 @@ public class GamificationService {
         Member member = memberRepository.findByUUIDForUpdate(authenticatedMember.getUUID())
                 .orElseThrow(() -> new NoSuchElementException("회원을 찾을 수 없습니다."));
         synchronizeActivityHourReward(member);
-        CollectionDraw draw = drawForMember(member, shiny);
-        boolean dailyDrawRewardClaimed = false;
-        if (!shiny) {
-            String today = LocalDate.now().toString();
-            boolean alreadyClaimed = achievementProgressRepository
-                    .findByMemberUuidAndAchievementKeyAndPeriodKey(member.getUUID(), "DAILY_DRAW", today)
-                    .map(AchievementProgress::isClaimed)
-                    .orElse(false);
-            if (!alreadyClaimed) {
-                collectionDrawRepository.flush();
-                claimAchievement(member, "DAILY_DRAW");
-                dailyDrawRewardClaimed = true;
-            }
-        }
-        return new DrawResponse(draw, getBallBalances(member), dailyDrawRewardClaimed);
+        return drawForMember(member, shiny);
     }
 
     @Transactional
@@ -587,7 +568,7 @@ public class GamificationService {
         return getBallBalances(member);
     }
 
-    private CollectionDraw drawForMember(Member member, boolean shiny) {
+    private DrawResponse drawForMember(Member member, boolean shiny) {
         int drawCost = 1;
         BallType ballType = shiny ? BallType.MASTER : BallType.NORMAL;
         long ballCount = ballTransactionRepository.getBalanceByMemberUuidAndBallType(member.getUUID(), ballType);
@@ -618,7 +599,7 @@ public class GamificationService {
         CollectionDraw draw = collectionDrawRepository.save(new CollectionDraw(member, collectible, shiny));
         ballTransactionRepository.save(new BallTransaction(member, -drawCost, BallTransactionType.DRAW, ballType,
                 shiny ? "SHINY_DRAW" : "DRAW", draw.getId().toString()));
-        return draw;
+        return new DrawResponse(draw, getBallBalances(member));
     }
 
     private ShinyDrawStatus shinyDrawStatus(String memberUuid, Set<Long> normalCollected) {

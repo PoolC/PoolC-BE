@@ -30,17 +30,12 @@ public class DrawResponse {
     private final boolean shiny;
     private final OffsetDateTime drawnAt;
     private final BallBalancesResponse ballBalances;
-    private final boolean dailyDrawRewardClaimed;
 
     public DrawResponse(CollectionDraw draw) {
-        this(draw, null, false);
+        this(draw, null);
     }
 
     public DrawResponse(CollectionDraw draw, BallBalancesResponse ballBalances) {
-        this(draw, ballBalances, false);
-    }
-
-    public DrawResponse(CollectionDraw draw, BallBalancesResponse ballBalances, boolean dailyDrawRewardClaimed) {
         this.drawId = draw.getId();
         this.collectibleId = draw.getCollectible().getId();
         this.name = draw.getCollectible().getNameKo();
@@ -62,6 +57,5 @@ public class DrawResponse {
         this.shiny = draw.isShiny();
         this.drawnAt = draw.getDrawnAt().atZone(ZoneId.of("Asia/Seoul")).toOffsetDateTime();
         this.ballBalances = ballBalances;
-        this.dailyDrawRewardClaimed = dailyDrawRewardClaimed;
     }
 }
