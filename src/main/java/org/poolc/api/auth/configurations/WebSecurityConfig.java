@@ -169,8 +169,6 @@ public class WebSecurityConfig extends WebSecurityConfigurerAdapter {
 
                 .antMatchers(HttpMethod.GET, "/kubernetes/").permitAll()
                 .antMatchers(HttpMethod.POST, "/kubernetes/").permitAll()
-                // The collector authenticates this report with X-API-KEY in OccupancyService.
-                .antMatchers(HttpMethod.POST, "/kubernetes/occupancy").permitAll()
                 .antMatchers("/**").permitAll()
 
                 .anyRequest().authenticated().and()
